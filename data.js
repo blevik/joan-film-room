@@ -281,7 +281,7 @@ min-vs-mia-0012600002 2026-10-10 37,184,S,1641796,Bad_Pass 51,244,D 53,255,O 65,
 min-vs-nyk-0012600043 2026-10-12 123,598,S,1630631,Bad_Pass 131,643,O 133,647,O 492,1929,D 539,2157.1,D
 det-vs-min-0012600053 2026-10-14 100,449,O 156,631,O 158,634,O 299,1194,O 464,1865,S,1630194,Bad_Pass 493,1929,D 527,2021,D 579,2302,D
 min-vs-chi-0012600058 2026-10-16 8,14,O 89,337,O 91,341,O 419,1510,O 435,1600,O 454,1680,D`;
-// Matchup totals, 2026-27 regular season through December 31, 2026 (NBA.com season matchups). MATCH: Joan guarding them. MATCHO: them guarding Joan.
+// Matchup totals, 2026-27 regular season for games before December 31, 2026 (NBA.com season matchups). MATCH: Joan guarding them. MATCHO: them guarding Joan.
 // MATCH item: playerId,games,possessions,FGM,FGA,3PM,3PA,FTM,FTA,points,turnovers,assists,blocks,shooting fouls|season FG% x10,eFG% x10,then per 100 possessions points,turnovers,FGA
 // MATCHO item: playerId,games,possessions,FGM,FGA,FTM,FTA,points,turnovers. JOAN is his own season line, same order as after the | above.
 // MATCHNEW / MATCHONEW: games after that date, one line per game: gameId then the same items, for that game alone. The page adds them on.
