@@ -18,7 +18,8 @@ button{cursor:pointer}
 </style></head><body>
 <style>
 header{padding:20px 0 12px}
-.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:14px}
+.tabs{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;margin-top:14px}
+.tabs button{grid-column:span 4;padding:0 2px}.tabs button:nth-child(n+4){grid-column:span 3;font-size:15px}
 .tabs button{border:0;background:var(--soft);border-radius:8px;font-weight:600}
 .tabs [aria-pressed=true]{background:var(--lake);color:#fff}
 .quick{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px}
@@ -65,6 +66,7 @@ details p{max-width:68ch;margin:0 0 10px}
 <p>Clips open on NBA.com, which asks for a free NBA ID sign-in to play video. This app holds the play list, not the footage.</p>
 <p>"Joan's man" means NBA tracking listed Joan as the matchup defender on the shot. It covers possessions where that player shot. Turnovers and passes out aren't included.</p>
 <p>"Guarded by" is the defender NBA tracking listed on Joan's shot. On tips and putbacks it may just be the nearest assignment, not someone contesting. Two shots have no defender listed.</p>
+<p>NBA.com doesn't offer clip lists for fouls or free throws, so those aren't here.</p>
 <p>A stop is a miss where the opponent didn't score again before Minnesota got the ball or the period ended.</p>
 <p>The NBA lists guards, forwards and centers, not point guards. Positions are each player's current listing. At the rim means within about 4 feet.</p>
 <p>Regular season only, 2025-26 and 2026-27, read from NBA.com on December 31, 2026. The latest game with a play is December 14.</p></details></section>
@@ -83,29 +85,36 @@ for(const l of GAMES.split('\n')){if(l.trim().length<2)continue;const k=l[0]+l[1
  for(const t of l.slice(2).split(' ').filter(Boolean)){const c=t.split(','),D=k==='D ',m=c[D?3:2].match(/^(\w)([+-])([rpm3])(\d+)(b?)(d?)$/);
   plays.push({g,e:c[0],q:c[1],k:D?'D':'O',who:D?(c[2]>1000?PID[c[2]]:PI[c[2]]):null,ty:m[1],made:m[2]==='+',z:m[3],ft:m[4],b:!!m[5],d:!!m[6],as:D?'':c[3].replace(/_/g,' '),key:g.id+'-'+c[0]})}}
 for(const t of TIMES.split(' ')){const [id,v]=t.split(':');v.split('/').forEach((x,i)=>{const T=x?x.split(','):[],P=plays.filter(p=>p.g.id===id&&p.k==='DO'[i]).sort((a,b)=>a.e-b.e);if(T.length===P.length)P.forEach((p,j)=>p.s=+T[j])})}
+const KN={Bad_Pass:'Bad pass',Lost_Ball:'Lost ball',Offensive_Foul_Turnover:'Offensive foul',Out_of_Bounds_Lost_Ball_Turnover:'Lost out of bounds','Out_of_Bounds_-_Bad_Pass_Turnover':'Bad pass out of bounds',Offensive_Goaltending:'Offensive goaltending',O:'Offensive rebound',D:'Defensive rebound'};
+const mkGame=(slug,d)=>{const a=slug.split('-');return games[a[3]]=games[a[3]]||{slug,d,id:a[3],opp:(a[0]==='min'?a[2]:a[0]).toUpperCase(),home:a[2]==='min',yr:a[3].slice(3,5)==='26'?'2026-27':'2025-26'}};
+for(const l of EXTRA.split('\n')){const [slug,d,...it]=l.trim().split(' ');if(!d)continue;const g=mkGame(slug,d);
+ for(const t of it){const c=t.split(','),s=+c[1],k=c[2],R=k==='O'||k==='D';
+  plays.push({g,e:c[0],s,q:s<2880?Math.floor(s/720)+1:5+Math.floor((s-2880)/300),k:R?'R':k,ty:R?k:k==='A'?c[4][0]:c[k==='S'?4:3],who:k==='S'?PID[c[3]]:null,sc:k==='A'?c[3].replace(/_/g,' ').replace(/ Jr$/,' Jr.'):'',z:k==='A'&&c[4][1]==='3'?'3':'',ft:k==='A'?c[4].slice(2):'',made:false,as:'',key:g.id+'-'+k+c[0]})}}
 {const W={};for(const t of GUARDED.split(' ')){const [id,v]=t.split(':');for(const x of v.split(',')){const [e,w]=x.split('.');W[id+'-'+e]=PID[w]}}for(const p of plays)if(p.k==='O')p.who=W[p.key]||null}
-for(const p of plays)p.stop=!p.made&&!SC.has(p.g.id+p.e);
+for(const p of plays)p.stop=p.k==='D'&&!p.made&&!SC.has(p.g.id+p.e);
 plays.sort((a,b)=>a.g.d<b.g.d?1:a.g.d>b.g.d?-1:a.e-b.e);
 window.PLAYS=plays;
-const T={D:['Defense',p=>p.k==='D'&&p.d],B:['Blocks',p=>p.b],O:['Joan’s shots',p=>p.k==='O']};
-const blank={yr:'',opp:'',game:'',who:'',pos:'',res:'',ty:'',cov:'',z:''};
+const T={D:['Defense',p=>p.k==='D'&&p.d],B:['Blocks',p=>p.b],O:['Joan’s shots',p=>p.k==='O'],S:['Steals',p=>p.k==='S'],R:['Rebounds',p=>p.k==='R'],A:['Assists',p=>p.k==='A'],T:['Turnovers',p=>p.k==='T']};
+const tyn=x=>'DBOA'.includes(S.t)?TY[x]:KN[x]||x.replace(/_/g,' ');
+const meas=(t,made,ty)=>({B:'BLK',S:'STL',A:'AST',T:'TOV',R:ty==='O'?'OREB':ty==='D'?'DREB':'REB'})[t]||(t==='D'?'DEF_':'')+(made?'FGM':'FGA');
+const blank={yr:'',opp:'',game:'',who:'',pos:'',res:'',ty:'',cov:'',z:'',sc:''};
 let S={t:'D',i:0,...blank,yr:'2026-27',pos:'Guard',res:'stop'},seen=new Set();
 try{S={...S,...JSON.parse(localStorage.getItem('jfr')||'{}')};seen=new Set(JSON.parse(localStorage.getItem('jfrSeen')||'[]'))}catch(e){}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>S);
 const save=()=>{try{localStorage.setItem('jfr',JSON.stringify(S));localStorage.setItem('jfrSeen',JSON.stringify([...seen]))}catch(e){}};
-const ok=(p,x)=>T[S.t][1](p)&&(x==='yr'||!S.yr||p.g.yr===S.yr)&&(x==='opp'||!S.opp||p.g.opp===S.opp)&&(x==='game'||!S.game||p.g.id===S.game)&&(x==='who'||!S.who||p.who?.id===S.who)&&(x==='pos'||!S.pos||p.who?.p===S.pos)&&(x==='cov'||!S.cov||(S.cov==='man')===p.d)&&(x==='z'||!S.z||p.z===S.z)&&(x==='ty'||!S.ty||(S.ty==='dunk'?'APD'.includes(p.ty):p.ty===S.ty))&&(x==='res'||!S.res||(S.res==='made'?p.made:S.res==='miss'?!p.made:p.stop));
+const ok=(p,x)=>T[S.t][1](p)&&(x==='yr'||!S.yr||p.g.yr===S.yr)&&(x==='opp'||!S.opp||p.g.opp===S.opp)&&(x==='game'||!S.game||p.g.id===S.game)&&(x==='who'||!S.who||p.who?.id===S.who)&&(x==='pos'||!S.pos||p.who?.p===S.pos)&&(x==='cov'||!S.cov||(S.cov==='man')===p.d)&&(x==='z'||!S.z||p.z===S.z)&&(x==='sc'||!S.sc||p.sc===S.sc)&&(x==='ty'||!S.ty||(S.ty==='dunk'?'APD'.includes(p.ty):p.ty===S.ty))&&(x==='res'||!S.res||(S.res==='made'?p.made:S.res==='miss'?!p.made:p.stop));
 const day=d=>{const [y,m,n]=d.split('-');return['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]+' '+ +n+', '+y};
 const nm=x=>day(x.d)+(x.home?' vs ':' at ')+x.opp;
 const N='https://www.nba.com/stats/events/?CFID=&CFPARAMS=&';
 const TM=Object.fromEntries('ATL BOS CLE NOP CHI DAL DEN GSW HOU LAC LAL MIA MIL MIN BKN NYK ORL IND PHI PHX POR SAC SAS OKC TOR UTA MEM WAS DET CHA'.split(' ').map((t,i)=>[t,1610612737+i]));
 // Lists carry the viewer's NBA sign-in; single-event links don't and return no video
 const nba=(m,yr,game,x='')=>N+`ContextMeasure=${m}&GameID=${game}${x}&PlayerID=${J}&Season=${yr}&SeasonType=Regular%20Season&TeamID=1610612750&flag=${m[0]==='F'?3:1}&sct=plot&section=game`;
-const clip=p=>nba(p.k==='O'?'FGA':p.d?'DEF_FGA':'BLK',p.g.yr,p.g.id,p.s===undefined?`&StartPeriod=${p.q}&EndPeriod=${p.q}&Period=${p.q}`:`&RangeType=2&StartRange=${Math.round(p.s*10)-4}&EndRange=${Math.round(p.s*10)+4}`);
+const clip=p=>nba(p.k==='O'?'FGA':p.k==='D'?(p.d?'DEF_FGA':'BLK'):meas(p.k,0,p.ty),p.g.yr,p.g.id,p.s===undefined?`&StartPeriod=${p.q}&EndPeriod=${p.q}&Period=${p.q}`:`&RangeType=2&StartRange=${Math.round(p.s*10)-4}&EndRange=${Math.round(p.s*10)+4}`);
 // Neighbouring matches that NBA.com can play in one go: a stretch of one game, or whole games in a row
 let R=[];
 const mdy=d=>{const [y,m,n]=d.split('-');return `${m}/${n}/${y}`};
 function group(M){const made=M.length&&M.every(p=>p.made),hit=new Set(M),out=[];
- const all=plays.filter(p=>T[S.t][1](p)&&(!made||p.made)&&(!S.yr||p.g.yr===S.yr)).sort((a,b)=>a.g.d<b.g.d?-1:a.g.d>b.g.d?1:(a.s-b.s)||(a.e-b.e));
+ const all=plays.filter(p=>T[S.t][1](p)&&(!made||p.made)&&(S.t!=='R'||!S.ty||p.ty===S.ty)&&(!S.yr||p.g.yr===S.yr)).sort((a,b)=>a.g.d<b.g.d?-1:a.g.d>b.g.d?1:(a.s-b.s)||(a.e-b.e));
  const by=[];for(const p of all){if(!by.length||by[by.length-1][0].g!==p.g)by.push([]);by[by.length-1].push(p)}
  let span=[];const flush=()=>{if(span.length)out.push(span);span=[]};
  for(const ps of by){if(span.length&&span[0].g.yr!==ps[0].g.yr)flush();
@@ -115,10 +124,10 @@ function group(M){const made=M.length&&M.every(p=>p.made),hit=new Set(M),out=[];
  return{rows:out.sort((a,b)=>key(a)<key(b)?1:key(a)>key(b)?-1:a[0].s-b[0].s),made}}
 let gm=false;
 const runAt=i=>{const r=R.find(r=>i>=r.a&&i<r.b);if(!r)return null;let ps=L.slice(r.a,r.b);if(i>r.a){ps=[];for(let j=i;j<r.b&&L[j].g===L[i].g;j++)ps.push(L[j])}return{a:i,b:i+ps.length,ps}};
-const runUrl=ps=>{if(ps.length===1)return clip(ps[0]);const f=ps[0],l=ps[ps.length-1],m=S.t==='B'?'BLK':(S.t==='D'?'DEF_':'')+(gm?'FGM':'FGA');
+const runUrl=ps=>{if(ps.length===1)return clip(ps[0]);const f=ps[0],l=ps[ps.length-1],m=meas(S.t,gm,S.ty);
  return f.g===l.g?nba(m,f.g.yr,f.g.id,`&RangeType=2&StartRange=${Math.round(f.s*10)-4}&EndRange=${Math.round(l.s*10)+4}`):nba(m,f.g.yr,'',`&DateFrom=${mdy(f.g.d)}&DateTo=${mdy(l.g.d)}`)};
-const title=p=>p.k==='O'?TY[p.ty]+(p.who?' vs. '+p.who.n:''):p.who.n+', '+TY[p.ty].toLowerCase();
-const QUICK={D:[['Stops vs guards',{pos:'Guard',res:'stop'}],['Threes vs guards',{pos:'Guard',z:'3'}],['Stops vs centers',{pos:'Center',res:'stop'}],['Rim protection',{z:'r',res:'stop'}],['Everything',{}]],B:[['All blocks',{}],['Guards at the rim',{pos:'Guard',z:'r'}],['Blocked threes',{z:'3'}],['Help blocks',{cov:'help'}]],O:[['All dunks',{ty:'dunk'}],['Alley-oop dunks',{ty:'A'}],['Tips and putbacks',{ty:'T',res:'made'}],['All makes',{res:'made'}],['Scored on centers',{pos:'Center',res:'made'}],['Scored on forwards',{pos:'Forward',res:'made'}],['Misses',{res:'miss'}]]};
+const title=p=>p.k==='R'?KN[p.ty]:p.k==='S'?'Steal from '+p.who.n:p.k==='A'?'Assist to '+p.sc:p.k==='T'?tyn(p.ty):p.k==='O'?TY[p.ty]+(p.who?' vs. '+p.who.n:''):p.who.n+', '+TY[p.ty].toLowerCase();
+const QUICK={D:[['Stops vs guards',{pos:'Guard',res:'stop'}],['Threes vs guards',{pos:'Guard',z:'3'}],['Stops vs centers',{pos:'Center',res:'stop'}],['Rim protection',{z:'r',res:'stop'}],['Everything',{}]],B:[['All blocks',{}],['Guards at the rim',{pos:'Guard',z:'r'}],['Blocked threes',{z:'3'}],['Help blocks',{cov:'help'}]],O:[['All dunks',{ty:'dunk'}],['Alley-oop dunks',{ty:'A'}],['Tips and putbacks',{ty:'T',res:'made'}],['All makes',{res:'made'}],['Scored on centers',{pos:'Center',res:'made'}],['Scored on forwards',{pos:'Forward',res:'made'}],['Misses',{res:'miss'}]],S:[['All steals',{}],['From guards',{pos:'Guard'}]],R:[['All rebounds',{}],['Offensive',{ty:'O'}],['Defensive',{ty:'D'}]],A:[['All assists',{}],['Threes he set up',{z:'3'}]],T:[['All turnovers',{}],['Offensive fouls',{ty:'Offensive_Foul_Turnover'}]]};
 function sel(k,label,opts){const have=opts.some(o=>o[0]===S[k]);if(S[k]&&!have)opts.push([S[k],k==='who'?PID[S[k]].n+' (0)':k==='game'?nm(games[S[k]])+' (0)':S[k]+' (0)']);return`<label>${label}<select id="f-${k}" data-k="${k}"><option value="">All</option>${opts.map(o=>`<option value="${esc(o[0])}"${S[k]===o[0]?' selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`}
 const tally=(k,get)=>{const m=new Map();for(const p of plays)if(ok(p,k)){const v=get(p);if(v)m.set(v,(m.get(v)||0)+1)}return m};
 const ent=(k,get,name=x=>x,by)=>[...tally(k,get)].sort(by||((a,b)=>name(a[0])<name(b[0])?-1:1)).map(([v,n])=>[v,`${name(v)} (${n})`]);
@@ -128,28 +137,30 @@ function court(){const n=tally('z',p=>p.z),c=z=>n.get(z)||0,on=z=>!S.z||S.z===z;
  $('court').innerHTML=G('3','rect x="2" y="2" width="496" height="366"',col('3','#e6b678','#d9c3a4'),250,325,ik('3','#2b1a08'))+G('m','path d="M30 2V142A237.5 237.5 0 0 0 470 142V2Z"',col('m','#d69c57','#cdb394'),100,130,ik('m','#2b1a08'))+G('p','rect x="170" y="2" width="160" height="190"',col('p','#0f5c7a','#5d8796'),250,140,'#fff')+G('r','circle cx="250" cy="52" r="46"',col('r','#0a3f55','#4c6f7c'),250,50,'#fff')+'<path d="M220 7H280" stroke="#fff" stroke-width="5"/><path d="M190 192A60 60 0 0 0 310 192" fill="none" stroke="#fff" stroke-width="4" pointer-events="none"/>'}
 let L=[],how='tab';
 const fix=()=>{for(const a of document.querySelectorAll('#next[href],#list a,#play a')){let u=a.dataset.u;const h=a.getAttribute('href');if(!u||/^https/.test(h))u=a.dataset.u=h;a.target=how==='same'?'_top':how==='tab'?'_blank':'_self';a.href=how==='chrome'?u.replace('https://','googlechromes://'):how==='safari'?u.replace('https://','x-safari-https://'):u}};
-function playAll(){const yr=S.yr||(S.game&&games[S.game].yr);let h='',keep=['yr','opp','game',...(S.t!=='B'?['who']:[]),...(S.res==='made'?['res']:[])];
+function playAll(){const yr=S.yr||(S.game&&games[S.game].yr);let h='',keep=['yr','opp','game',...('DO'.includes(S.t)?['who']:[]),...(S.t==='R'?['ty']:[]),...(S.res==='made'?['res']:[])];
  if(yr&&L.length){const old=S,ex=Object.keys(blank).filter(k=>S[k]&&!keep.includes(k));S={...S};for(const k of ex)S[k]='';const n=plays.filter(p=>ok(p)).length;S=old;
-  const m=S.t==='B'?'BLK':(S.t==='D'?'DEF_':'')+(S.res==='made'?'FGM':'FGA'),u=S.t==='O'&&S.who?nba('DEF_'+m,yr,S.game,'&OppPlayerID='+J).replace('&PlayerID='+J,'&PlayerID='+S.who).replace('&TeamID=1610612750',''):nba(m,yr,S.game,(S.t==='D'&&S.who?'&OppPlayerID='+S.who:'')+(S.opp?'&OpponentTeamID='+TM[S.opp]:''));
+  const m=meas(S.t,S.res==='made',S.ty),u=S.t==='O'&&S.who?nba('DEF_'+m,yr,S.game,'&OppPlayerID='+J).replace('&PlayerID='+J,'&PlayerID='+S.who).replace('&TeamID=1610612750',''):nba(m,yr,S.game,(S.t==='D'&&S.who?'&OppPlayerID='+S.who:'')+(S.opp?'&OpponentTeamID='+TM[S.opp]:''));
   if(n===L.length)h=`<a href="${esc(u)}" target="_blank" rel="noopener">Play all ${n} back to back</a>`;
   else{h=R.length<L.length?`NBA.com can’t play this exact mix in one go, so neighboring clips are grouped: ${L.length} clips in ${R.length} taps.`:'NBA.com can’t play this exact mix in one go. Use the button at the bottom to go clip by clip.';if(n<=Math.max(40,L.length*3))h+=`<a class="alt" style="margin-top:8px" href="${esc(u)}" target="_blank" rel="noopener">Or play the wider list of ${n} back to back</a>`}}
  else if(L.length)h='Pick one season to play clips back to back.';
  if(S.game)h+=`<a class="alt" href="https://www.nba.com/game/${games[S.game].slug}/box-score?type=matchups" target="_blank" rel="noopener">See who guarded Joan in this game</a>`;$('play').innerHTML=h;fix()}
 function bar(){const p=L[S.i],a=$('next');$('prev').disabled=S.i<=0;const c=runAt(S.i);$('skip').disabled=!c||c.b>=L.length;
  if(!p){a.removeAttribute('href');a.textContent='No clips match';return}a.href=runUrl(c.ps);a.innerHTML=c.ps.length>1?`<span>Watch clips ${c.a+1} to ${c.b} of ${L.length}</span><small>${c.ps.length} in a row</small>`:`<span>Watch clip ${S.i+1} of ${L.length}</span><small>${esc(title(p))}</small>`;fix()}
-function list(){$('list').innerHTML=L.map((p,i)=>{const r=p.b?['Blocked','stop']:p.made?['Made',p.k==='O'?'stop':'pts']:['Missed',p.k==='O'?'pts':'stop'];
- const x=[p.ft==='0'&&p.z==='3'?'Three':p.ft+' ft',nm(p.g),'Q'+p.q];if(p.k==='D'&&!p.made)x.push(p.stop?'no points':'opponent scored after');if(S.t==='B')x.push(p.d?'Joan’s man':'help');if(p.as)x.push('from '+p.as);
+function list(){$('list').innerHTML=L.map((p,i)=>{const X='RSAT'.includes(p.k),r=X?[p.k==='A'&&p.z==='3'?'Three':'','stop']:p.b?['Blocked','stop']:p.made?['Made',p.k==='O'?'stop':'pts']:['Missed',p.k==='O'?'pts':'stop'];
+ const x=X?[...(p.k==='S'?[tyn(p.ty).toLowerCase()]:p.k==='A'?[TY[p.ty].toLowerCase()+', '+p.ft+' ft']:[]),nm(p.g),'Q'+p.q]:[p.ft==='0'&&p.z==='3'?'Three':p.ft+' ft',nm(p.g),'Q'+p.q];if(p.k==='D'&&!p.made)x.push(p.stop?'no points':'opponent scored after');if(S.t==='B')x.push(p.d?'Joan’s man':'help');if(p.as)x.push('from '+p.as);
  return`<li><a href="${clip(p)}" target="_blank" rel="noopener" data-i="${i}" class="${i>=S.i&&i<(runAt(S.i)?.b||0)?'now ':''}${seen.has(p.key)?'seen':''}"><b>${esc(title(p))}</b><span class="r ${r[1]}">${r[0]}</span><small>${esc(x.join(' · '))}${seen.has(p.key)?' · watched':''}</small></a></li>`}).join('');fix()}
 function draw(){L=plays.filter(p=>ok(p));{const q=group(L);gm=q.made;L=q.rows.flat();let n=0;R=q.rows.map(x=>({a:n,b:n+=x.length}))}if(S.i>=L.length)S.i=0;
  $('tabs').innerHTML=Object.entries(T).map(([k,v])=>`<button data-t="${k}" aria-pressed="${S.t===k}">${v[0]}</button>`).join('');
  $('quick').innerHTML=QUICK[S.t].map((q,i)=>`<button data-q="${i}" aria-pressed="${Object.keys(blank).every(k=>k==='yr'||S[k]===(q[1][k]||''))}">${q[0]}</button>`).join('');
  let h=sel('yr','Season',ent('yr',p=>p.g.yr))+sel('opp','Opponent',ent('opp',p=>p.g.opp))+sel('game','Game',ent('game',p=>p.g.id,x=>nm(games[x]),(a,b)=>games[a[0]].d<games[b[0]].d?1:-1));
- h+=sel('who',S.t==='D'?'Player defended':S.t==='B'?'Player blocked':'Guarded by',ent('who',p=>p.who?.id,x=>PID[x].n))+sel('pos',S.t==='O'?'Defender position':'Position',ent('pos',p=>p.who?.p,x=>x+'s'));
- h+=sel('ty','Shot type',(S.t==='O'?[['dunk','All dunks']]:[]).concat(ent('ty',p=>p.ty,x=>TY[x])));
- h+=S.t==='D'?sel('res','Result',[['stop','No points scored'],['miss','Missed'],['made','Made']]):S.t==='B'?sel('cov','Coverage',[['man','Joan’s man'],['help','Help block']])+sel('res','Result',[['stop','No points scored']]):sel('res','Result',[['made','Made'],['miss','Missed']]);
+ if('DBO'.includes(S.t))h+=sel('who',S.t==='D'?'Player defended':S.t==='B'?'Player blocked':'Guarded by',ent('who',p=>p.who?.id,x=>PID[x].n))+sel('pos',S.t==='O'?'Defender position':'Position',ent('pos',p=>p.who?.p,x=>x+'s'));
+ if(S.t==='S')h+=sel('who','Stolen from',ent('who',p=>p.who?.id,x=>PID[x].n))+sel('pos','Position',ent('pos',p=>p.who?.p,x=>x+'s'));
+ if(S.t==='A')h+=sel('sc','Scorer',ent('sc',p=>p.sc));
+ h+=sel('ty','DBOA'.includes(S.t)?'Shot type':'Type',(S.t==='O'?[['dunk','All dunks']]:[]).concat(ent('ty',p=>p.ty,tyn)));
+ if('DBO'.includes(S.t))h+=S.t==='D'?sel('res','Result',[['stop','No points scored'],['miss','Missed'],['made','Made']]):S.t==='B'?sel('cov','Coverage',[['man','Joan’s man'],['help','Help block']])+sel('res','Result',[['stop','No points scored']]):sel('res','Result',[['made','Made'],['miss','Missed']]);
  $('filters').innerHTML=h+'<button id="clear">Clear filters</button>';
- const made=L.filter(p=>p.made).length;$('sum').textContent=!L.length?'No clips match these filters':S.t==='D'?`${L.length} shots defended, ${L.filter(p=>p.stop).length} stops`:S.t==='B'?`${L.length} blocks`:`${L.length} shots, ${made} made`;
- court();playAll();bar();list();save()}
+ const made=L.filter(p=>p.made).length;$('sum').textContent=!L.length?'No clips match these filters':S.t==='D'?`${L.length} shots defended, ${L.filter(p=>p.stop).length} stops`:S.t==='B'?`${L.length} block${L.length===1?'':'s'}`:S.t==='O'?`${L.length} shots, ${made} made`:S.t==='R'&&!S.ty?`${L.length} rebounds, ${L.filter(p=>p.ty==='O').length} offensive`:`${L.length} ${T[S.t][0].toLowerCase().slice(0,L.length===1?-1:undefined)}`;
+ $('court').parentElement.hidden=!'DBO'.includes(S.t);court();playAll();bar();list();save()}
 const setF=(o)=>{Object.assign(S,o,{i:0});draw()};
 $('tabs').onclick=e=>{const t=e.target.dataset.t;if(t)setF({...blank,yr:S.yr,t})};
 $('quick').onclick=e=>{const q=e.target.dataset.q;if(q)setF({...blank,yr:S.yr,...QUICK[S.t][q][1]})};
