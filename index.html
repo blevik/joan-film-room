@@ -23,6 +23,7 @@ header{padding:20px 0 12px}
 .tabs [aria-pressed=true]{background:var(--lake);color:#fff}
 .quick{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px}
 .quick button{flex:none;border:1px solid var(--line);background:none;border-radius:22px;padding:0 14px}
+.quick [aria-pressed=true]{background:var(--ball);border-color:var(--ball);color:#fff;font-weight:600}
 </style>
 <header class="w"><h1>Joan film room</h1>
 <div class="tabs" id="tabs"></div><div class="quick" id="quick"></div></header>
@@ -123,11 +124,11 @@ function list(){$('list').innerHTML=L.map((p,i)=>{const r=p.b?['Blocked','stop']
  return`<li><a href="${clip(p)}" target="_blank" rel="noopener" data-i="${i}" class="${i===S.i?'now ':''}${seen.has(p.key)?'seen':''}"><b>${esc(title(p))}</b><span class="r ${r[1]}">${r[0]}</span><small>${esc(x.join(' · '))}${seen.has(p.key)?' · watched':''}</small></a></li>`}).join('');fix()}
 function draw(){L=plays.filter(p=>ok(p));if(S.i>=L.length)S.i=0;
  $('tabs').innerHTML=Object.entries(T).map(([k,v])=>`<button data-t="${k}" aria-pressed="${S.t===k}">${v[0]}</button>`).join('');
- $('quick').innerHTML=QUICK[S.t].map((q,i)=>`<button data-q="${i}">${q[0]}</button>`).join('');
+ $('quick').innerHTML=QUICK[S.t].map((q,i)=>`<button data-q="${i}" aria-pressed="${Object.keys(blank).every(k=>k==='yr'||S[k]===(q[1][k]||''))}">${q[0]}</button>`).join('');
  let h=sel('yr','Season',ent('yr',p=>p.g.yr))+sel('opp','Opponent',ent('opp',p=>p.g.opp))+sel('game','Game',ent('game',p=>p.g.id,x=>nm(games[x]),(a,b)=>games[a[0]].d<games[b[0]].d?1:-1));
  if(S.t!=='O')h+=sel('who',S.t==='D'?'Player defended':'Player blocked',ent('who',p=>p.who.id,x=>PID[x].n))+sel('pos','Position',ent('pos',p=>p.who.p,x=>x+'s'));
  h+=sel('ty','Shot type',(S.t==='O'?[['dunk','All dunks']]:[]).concat(ent('ty',p=>p.ty,x=>TY[x])));
- h+=S.t==='D'?sel('res','Result',[['stop','No points on possession'],['miss','Missed'],['made','Made']]):S.t==='B'?sel('cov','Coverage',[['man','Joan’s man'],['help','Help block']])+sel('res','Result',[['stop','No points on possession']]):sel('res','Result',[['made','Made'],['miss','Missed']]);
+ h+=S.t==='D'?sel('res','Result',[['stop','No points scored'],['miss','Missed'],['made','Made']]):S.t==='B'?sel('cov','Coverage',[['man','Joan’s man'],['help','Help block']])+sel('res','Result',[['stop','No points scored']]):sel('res','Result',[['made','Made'],['miss','Missed']]);
  $('filters').innerHTML=h+'<button id="clear">Clear filters</button>';
  const made=L.filter(p=>p.made).length;$('sum').textContent=!L.length?'No clips match these filters':S.t==='D'?`${L.length} shots defended, ${L.filter(p=>p.stop).length} stops`:S.t==='B'?`${L.length} blocks`:`${L.length} shots, ${made} made`;
  court();playAll();bar();list();save()}
