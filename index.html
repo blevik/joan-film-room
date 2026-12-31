@@ -98,7 +98,23 @@ const N='https://www.nba.com/stats/events/?CFID=&CFPARAMS=&';
 const TM=Object.fromEntries('ATL BOS CLE NOP CHI DAL DEN GSW HOU LAC LAL MIA MIL MIN BKN NYK ORL IND PHI PHX POR SAC SAS OKC TOR UTA MEM WAS DET CHA'.split(' ').map((t,i)=>[t,1610612737+i]));
 // Lists carry the viewer's NBA sign-in; single-event links don't and return no video
 const nba=(m,yr,game,x='')=>N+`ContextMeasure=${m}&GameID=${game}${x}&PlayerID=${J}&Season=${yr}&SeasonType=Regular%20Season&TeamID=1610612750&flag=${m[0]==='F'?3:1}&sct=plot&section=game`;
-const clip=p=>nba(p.k==='O'?'FGA':p.d?'DEF_FGA':'BLK',p.g.yr,p.g.id,p.s===undefined?`&StartPeriod=${p.q}&EndPeriod=${p.q}&Period=${p.q}`:`&RangeType=2&StartRange=${Math.round(p.s*10)-5}&EndRange=${Math.round(p.s*10)+5}`);
+const clip=p=>nba(p.k==='O'?'FGA':p.d?'DEF_FGA':'BLK',p.g.yr,p.g.id,p.s===undefined?`&StartPeriod=${p.q}&EndPeriod=${p.q}&Period=${p.q}`:`&RangeType=2&StartRange=${Math.round(p.s*10)-4}&EndRange=${Math.round(p.s*10)+4}`);
+// Neighbouring matches that NBA.com can play in one go: a stretch of one game, or whole games in a row
+let R=[];
+const mdy=d=>{const [y,m,n]=d.split('-');return `${m}/${n}/${y}`};
+function group(M){const made=M.length&&M.every(p=>p.made),hit=new Set(M),out=[];
+ const all=plays.filter(p=>T[S.t][1](p)&&(!made||p.made)&&(!S.yr||p.g.yr===S.yr)).sort((a,b)=>a.g.d<b.g.d?-1:a.g.d>b.g.d?1:(a.s-b.s)||(a.e-b.e));
+ const by=[];for(const p of all){if(!by.length||by[by.length-1][0].g!==p.g)by.push([]);by[by.length-1].push(p)}
+ let span=[];const flush=()=>{if(span.length)out.push(span);span=[]};
+ for(const ps of by){if(span.length&&span[0].g.yr!==ps[0].g.yr)flush();
+  if(ps.every(p=>hit.has(p))){span.push(...ps);continue}flush();
+  let run=[];for(const p of ps){if(hit.has(p))run.push(p);else if(run.length){out.push(run);run=[]}}if(run.length)out.push(run)}
+ flush();const key=g=>g[g.length-1].g.d;
+ return{rows:out.sort((a,b)=>key(a)<key(b)?1:key(a)>key(b)?-1:a[0].s-b[0].s),made}}
+let gm=false;
+const runAt=i=>{const r=R.find(r=>i>=r.a&&i<r.b);if(!r)return null;let ps=L.slice(r.a,r.b);if(i>r.a){ps=[];for(let j=i;j<r.b&&L[j].g===L[i].g;j++)ps.push(L[j])}return{a:i,b:i+ps.length,ps}};
+const runUrl=ps=>{if(ps.length===1)return clip(ps[0]);const f=ps[0],l=ps[ps.length-1],m=S.t==='B'?'BLK':(S.t==='D'?'DEF_':'')+(gm?'FGM':'FGA');
+ return f.g===l.g?nba(m,f.g.yr,f.g.id,`&RangeType=2&StartRange=${Math.round(f.s*10)-4}&EndRange=${Math.round(l.s*10)+4}`):nba(m,f.g.yr,'',`&DateFrom=${mdy(f.g.d)}&DateTo=${mdy(l.g.d)}`)};
 const title=p=>p.k==='O'?TY[p.ty]:p.who.n+', '+TY[p.ty].toLowerCase();
 const QUICK={D:[['Stops vs guards',{pos:'Guard',res:'stop'}],['Threes vs guards',{pos:'Guard',z:'3'}],['Stops vs centers',{pos:'Center',res:'stop'}],['Rim protection',{z:'r',res:'stop'}],['Everything',{}]],B:[['All blocks',{}],['Guards at the rim',{pos:'Guard',z:'r'}],['Blocked threes',{z:'3'}],['Help blocks',{cov:'help'}]],O:[['All dunks',{ty:'dunk'}],['Alley-oop dunks',{ty:'A'}],['Tips and putbacks',{ty:'T',res:'made'}],['All makes',{res:'made'}],['Misses',{res:'miss'}]]};
 function sel(k,label,opts){const have=opts.some(o=>o[0]===S[k]);if(S[k]&&!have)opts.push([S[k],k==='who'?PID[S[k]].n+' (0)':k==='game'?nm(games[S[k]])+' (0)':S[k]+' (0)']);return`<label>${label}<select id="f-${k}" data-k="${k}"><option value="">All</option>${opts.map(o=>`<option value="${esc(o[0])}"${S[k]===o[0]?' selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`}
@@ -114,15 +130,15 @@ function playAll(){const yr=S.yr||(S.game&&games[S.game].yr);let h='',keep=['yr'
  if(yr&&L.length){const old=S,ex=Object.keys(blank).filter(k=>S[k]&&!keep.includes(k));S={...S};for(const k of ex)S[k]='';const n=plays.filter(p=>ok(p)).length;S=old;
   const m=S.t==='B'?'BLK':(S.t==='D'?'DEF_':'')+(S.res==='made'?'FGM':'FGA'),u=nba(m,yr,S.game,(S.t==='D'&&S.who?'&OppPlayerID='+S.who:'')+(S.opp?'&OpponentTeamID='+TM[S.opp]:''));
   if(n===L.length)h=`<a href="${esc(u)}" target="_blank" rel="noopener">Play all ${n} back to back</a>`;
-  else{h='NBA.com can’t auto-play this exact mix. Use the button at the bottom to go clip by clip.';if(n<=L.length*3)h+=`<a class="alt" style="margin-top:8px" href="${esc(u)}" target="_blank" rel="noopener">Or play the wider list of ${n} back to back</a>`}}
+  else{h=R.length<L.length?`NBA.com can’t play this exact mix in one go, so neighboring clips are grouped: ${L.length} clips in ${R.length} taps.`:'NBA.com can’t play this exact mix in one go. Use the button at the bottom to go clip by clip.';if(n<=Math.max(40,L.length*3))h+=`<a class="alt" style="margin-top:8px" href="${esc(u)}" target="_blank" rel="noopener">Or play the wider list of ${n} back to back</a>`}}
  else if(L.length)h='Pick one season to play clips back to back.';
  if(S.game)h+=`<a class="alt" href="https://www.nba.com/game/${games[S.game].slug}/box-score?type=matchups" target="_blank" rel="noopener">See who guarded Joan in this game</a>`;$('play').innerHTML=h;fix()}
-function bar(){const p=L[S.i],a=$('next');$('prev').disabled=S.i<=0;$('skip').disabled=S.i>=L.length-1;
- if(!p){a.removeAttribute('href');a.textContent='No clips match';return}a.href=clip(p);a.innerHTML=`<span>Watch clip ${S.i+1} of ${L.length}</span><small>${esc(title(p))}</small>`;fix()}
+function bar(){const p=L[S.i],a=$('next');$('prev').disabled=S.i<=0;const c=runAt(S.i);$('skip').disabled=!c||c.b>=L.length;
+ if(!p){a.removeAttribute('href');a.textContent='No clips match';return}a.href=runUrl(c.ps);a.innerHTML=c.ps.length>1?`<span>Watch clips ${c.a+1} to ${c.b} of ${L.length}</span><small>${c.ps.length} in a row</small>`:`<span>Watch clip ${S.i+1} of ${L.length}</span><small>${esc(title(p))}</small>`;fix()}
 function list(){$('list').innerHTML=L.map((p,i)=>{const r=p.b?['Blocked','stop']:p.made?['Made',p.k==='O'?'stop':'pts']:['Missed',p.k==='O'?'pts':'stop'];
  const x=[p.ft==='0'&&p.z==='3'?'Three':p.ft+' ft',nm(p.g),'Q'+p.q];if(p.k==='D'&&!p.made)x.push(p.stop?'no points':'opponent scored after');if(S.t==='B')x.push(p.d?'Joan’s man':'help');if(p.as)x.push('from '+p.as);
- return`<li><a href="${clip(p)}" target="_blank" rel="noopener" data-i="${i}" class="${i===S.i?'now ':''}${seen.has(p.key)?'seen':''}"><b>${esc(title(p))}</b><span class="r ${r[1]}">${r[0]}</span><small>${esc(x.join(' · '))}${seen.has(p.key)?' · watched':''}</small></a></li>`}).join('');fix()}
-function draw(){L=plays.filter(p=>ok(p));if(S.i>=L.length)S.i=0;
+ return`<li><a href="${clip(p)}" target="_blank" rel="noopener" data-i="${i}" class="${i>=S.i&&i<(runAt(S.i)?.b||0)?'now ':''}${seen.has(p.key)?'seen':''}"><b>${esc(title(p))}</b><span class="r ${r[1]}">${r[0]}</span><small>${esc(x.join(' · '))}${seen.has(p.key)?' · watched':''}</small></a></li>`}).join('');fix()}
+function draw(){L=plays.filter(p=>ok(p));{const q=group(L);gm=q.made;L=q.rows.flat();let n=0;R=q.rows.map(x=>({a:n,b:n+=x.length}))}if(S.i>=L.length)S.i=0;
  $('tabs').innerHTML=Object.entries(T).map(([k,v])=>`<button data-t="${k}" aria-pressed="${S.t===k}">${v[0]}</button>`).join('');
  $('quick').innerHTML=QUICK[S.t].map((q,i)=>`<button data-q="${i}" aria-pressed="${Object.keys(blank).every(k=>k==='yr'||S[k]===(q[1][k]||''))}">${q[0]}</button>`).join('');
  let h=sel('yr','Season',ent('yr',p=>p.g.yr))+sel('opp','Opponent',ent('opp',p=>p.g.opp))+sel('game','Game',ent('game',p=>p.g.id,x=>nm(games[x]),(a,b)=>games[a[0]].d<games[b[0]].d?1:-1));
@@ -139,11 +155,11 @@ $('filters').onchange=e=>{const k=e.target.dataset.k;if(k){setF({[k]:e.target.va
 $('filters').onclick=e=>{if(e.target.id==='clear')setF(blank)};
 const zt=e=>{const z=e.target.closest('[data-z]')?.dataset.z;if(z)setF({z:S.z===z?'':z})};$('court').onclick=zt;$('court').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();zt(e)}};
 const go=i=>{S.i=Math.max(0,Math.min(L.length-1,i));bar();list();save()};
-const watched=i=>{if(!L[i])return;seen.add(L[i].key);S.i=Math.min(L.length-1,i+1);save();setTimeout(()=>go(S.i),500)};
+const watched=(i,n=1)=>{if(!L[i])return;for(let j=i;j<i+n;j++)seen.add(L[j].key);S.i=Math.min(L.length-1,i+n);save();setTimeout(()=>go(S.i),500)};
 addEventListener('pageshow',e=>{if(e.persisted)draw()});
 $('how').value=how;$('how').onchange=e=>{how=e.target.value;try{localStorage.setItem('jfrHow',how)}catch(e){}fix()};
 $('copy').onclick=async()=>{const b=$('copy'),p=L[S.i];if(!p)return;try{await navigator.clipboard.writeText(clip(p));b.textContent='Copied. Paste it in a new tab.'}catch(e){b.textContent='Copy was blocked here'}setTimeout(()=>b.textContent='Copy link to this clip',2500)};
-$('next').onclick=()=>watched(S.i);$('prev').onclick=()=>go(S.i-1);$('skip').onclick=()=>go(S.i+1);
+$('next').onclick=()=>{const c=runAt(S.i);if(c)watched(S.i,c.ps.length)};$('prev').onclick=()=>{const r=R.find(r=>S.i-1>=r.a&&S.i-1<r.b);go(r?r.a:0)};$('skip').onclick=()=>{const c=runAt(S.i);if(c)go(c.b)};
 $('list').onclick=e=>{const a=e.target.closest('a');if(a)watched(+a.dataset.i)};
 const start=d=>{if(d&&d.t)S={...S,...d};draw()};hot?.ready?hot.ready(start):start(hot?.data);
 }</script></body></html>
