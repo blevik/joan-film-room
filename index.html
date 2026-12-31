@@ -37,6 +37,10 @@ svg .s{font:600 17px Barlow,sans-serif}
 .f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-content:start}
 .f label{font-size:14px;color:var(--dim)}
 .f select{display:block;width:100%;margin-top:3px;background:var(--soft);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:0 8px;font-size:16px}
+.sw{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:16px!important;color:var(--ink)!important;cursor:pointer}
+.sw input{appearance:none;width:52px;height:30px;border-radius:15px;background:var(--line);margin:0;position:relative;cursor:pointer;flex:none;transition:background .15s}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.sw input:checked{background:var(--ball)}.sw input:checked::after{left:25px}
 .f button{grid-column:1/-1;background:none;border:1px solid var(--line);border-radius:8px}
 @media(min-width:680px){main{grid-template-columns:1fr 1fr}#out{grid-column:1/-1}}
 </style>
@@ -69,7 +73,7 @@ details p{max-width:68ch;margin:0 0 10px}
 <p>NBA.com doesn't offer clip lists for fouls or free throws, so those aren't here.</p>
 <p>A stop is a miss where the opponent didn't score again before Minnesota got the ball or the period ended.</p>
 <p>The NBA lists guards, forwards and centers, not point guards. Positions are each player's current listing. At the rim means within about 4 feet.</p>
-<p>Regular season only, 2025-26 and 2026-27, read from NBA.com on December 31, 2026. The latest game with a play is December 14.</p></details></section>
+<p>Regular season, 2025-26 and 2026-27, plus the 2026 preseason behind its own switch. Preseason never mixes into the season counts. It was read from NBA.com on December 31, 2026. The latest game with a play is December 14.</p></details></section>
 </main>
 <nav id="bar" aria-label="Clip queue"><div><button id="prev" aria-label="Previous clip">‹</button><a id="next" target="_blank" rel="noopener"></a><button id="skip" aria-label="Skip clip">›</button></div></nav>
 <script src="data.js"></script>
@@ -81,12 +85,12 @@ const PI=PLAYERS.split(';').map(s=>{const [id,n,p]=s.split(',');return{id,n,p:{G
 const SC=new Set(SCORED.split(' ').flatMap(s=>{const [g,e]=s.split(':');return e.split(',').map(x=>g+x)}));
 const plays=[],games={};let g;
 for(const l of GAMES.split('\n')){if(l.trim().length<2)continue;const k=l[0]+l[1];
- if(k!=='D '&&k!=='O '){const [slug,d]=l.split(' '),a=slug.split('-');g={slug,d,id:a[3],opp:(a[0]==='min'?a[2]:a[0]).toUpperCase(),home:a[2]==='min',yr:a[3].slice(3,5)==='26'?'2026-27':'2025-26'};games[g.id]=g;continue}
+ if(k!=='D '&&k!=='O '){const [slug,d]=l.split(' '),a=slug.split('-');g={slug,d,id:a[3],pre:a[3].slice(0,3)==='001',opp:(a[0]==='min'?a[2]:a[0]).toUpperCase(),home:a[2]==='min',yr:a[3].slice(3,5)==='26'?'2026-27':'2025-26'};games[g.id]=g;continue}
  for(const t of l.slice(2).split(' ').filter(Boolean)){const c=t.split(','),D=k==='D ',m=c[D?3:2].match(/^(\w)([+-])([rpm3])(\d+)(b?)(d?)$/);
   plays.push({g,e:c[0],q:c[1],k:D?'D':'O',who:D?(c[2]>1000?PID[c[2]]:PI[c[2]]):null,ty:m[1],made:m[2]==='+',z:m[3],ft:m[4],b:!!m[5],d:!!m[6],as:D?'':c[3].replace(/_/g,' '),key:g.id+'-'+c[0]})}}
 for(const t of TIMES.split(' ')){const [id,v]=t.split(':');v.split('/').forEach((x,i)=>{const T=x?x.split(','):[],P=plays.filter(p=>p.g.id===id&&p.k==='DO'[i]).sort((a,b)=>a.e-b.e);if(T.length===P.length)P.forEach((p,j)=>p.s=+T[j])})}
 const KN={Bad_Pass:'Bad pass',Lost_Ball:'Lost ball',Offensive_Foul_Turnover:'Offensive foul',Out_of_Bounds_Lost_Ball_Turnover:'Lost out of bounds','Out_of_Bounds_-_Bad_Pass_Turnover':'Bad pass out of bounds',Offensive_Goaltending:'Offensive goaltending',O:'Offensive rebound',D:'Defensive rebound'};
-const mkGame=(slug,d)=>{const a=slug.split('-');return games[a[3]]=games[a[3]]||{slug,d,id:a[3],opp:(a[0]==='min'?a[2]:a[0]).toUpperCase(),home:a[2]==='min',yr:a[3].slice(3,5)==='26'?'2026-27':'2025-26'}};
+const mkGame=(slug,d)=>{const a=slug.split('-');return games[a[3]]=games[a[3]]||{slug,d,id:a[3],pre:a[3].slice(0,3)==='001',opp:(a[0]==='min'?a[2]:a[0]).toUpperCase(),home:a[2]==='min',yr:a[3].slice(3,5)==='26'?'2026-27':'2025-26'}};
 for(const l of EXTRA.split('\n')){const [slug,d,...it]=l.trim().split(' ');if(!d)continue;const g=mkGame(slug,d);
  for(const t of it){const c=t.split(','),s=+c[1],k=c[2],R=k==='O'||k==='D';
   plays.push({g,e:c[0],s,q:s<2880?Math.floor(s/720)+1:5+Math.floor((s-2880)/300),k:R?'R':k,ty:R?k:k==='A'?c[4][0]:c[k==='S'?4:3],who:k==='S'?PID[c[3]]:null,sc:k==='A'?c[3].replace(/_/g,' ').replace(/ Jr$/,' Jr.'):'',z:k==='A'&&c[4][1]==='3'?'3':'',ft:k==='A'?c[4].slice(2):'',made:false,as:'',key:g.id+'-'+k+c[0]})}}
@@ -102,19 +106,19 @@ let S={t:'D',i:0,...blank,yr:'2026-27',pos:'Guard',res:'stop'},seen=new Set();
 try{S={...S,...JSON.parse(localStorage.getItem('jfr')||'{}')};seen=new Set(JSON.parse(localStorage.getItem('jfrSeen')||'[]'))}catch(e){}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>S);
 const save=()=>{try{localStorage.setItem('jfr',JSON.stringify(S));localStorage.setItem('jfrSeen',JSON.stringify([...seen]))}catch(e){}};
-const ok=(p,x)=>T[S.t][1](p)&&(x==='yr'||!S.yr||p.g.yr===S.yr)&&(x==='opp'||!S.opp||p.g.opp===S.opp)&&(x==='game'||!S.game||p.g.id===S.game)&&(x==='who'||!S.who||p.who?.id===S.who)&&(x==='pos'||!S.pos||p.who?.p===S.pos)&&(x==='cov'||!S.cov||(S.cov==='man')===p.d)&&(x==='z'||!S.z||p.z===S.z)&&(x==='sc'||!S.sc||p.sc===S.sc)&&(x==='ty'||!S.ty||(S.ty==='dunk'?'APD'.includes(p.ty):p.ty===S.ty))&&(x==='res'||!S.res||(S.res==='made'?p.made:S.res==='miss'?!p.made:p.stop));
+const ok=(p,x)=>p.g.pre===!!S.pre&&T[S.t][1](p)&&(x==='yr'||!S.yr||p.g.yr===S.yr)&&(x==='opp'||!S.opp||p.g.opp===S.opp)&&(x==='game'||!S.game||p.g.id===S.game)&&(x==='who'||!S.who||p.who?.id===S.who)&&(x==='pos'||!S.pos||p.who?.p===S.pos)&&(x==='cov'||!S.cov||(S.cov==='man')===p.d)&&(x==='z'||!S.z||p.z===S.z)&&(x==='sc'||!S.sc||p.sc===S.sc)&&(x==='ty'||!S.ty||(S.ty==='dunk'?'APD'.includes(p.ty):p.ty===S.ty))&&(x==='res'||!S.res||(S.res==='made'?p.made:S.res==='miss'?!p.made:p.stop));
 const day=d=>{const [y,m,n]=d.split('-');return['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]+' '+ +n+', '+y};
 const nm=x=>day(x.d)+(x.home?' vs ':' at ')+x.opp;
 const N='https://www.nba.com/stats/events/?CFID=&CFPARAMS=&';
 const TM=Object.fromEntries('ATL BOS CLE NOP CHI DAL DEN GSW HOU LAC LAL MIA MIL MIN BKN NYK ORL IND PHI PHX POR SAC SAS OKC TOR UTA MEM WAS DET CHA'.split(' ').map((t,i)=>[t,1610612737+i]));
 // Lists carry the viewer's NBA sign-in; single-event links don't and return no video
-const nba=(m,yr,game,x='')=>N+`ContextMeasure=${m}&GameID=${game}${x}&PlayerID=${J}&Season=${yr}&SeasonType=Regular%20Season&TeamID=1610612750&flag=${m[0]==='F'?3:1}&sct=plot&section=game`;
+const nba=(m,yr,game,x='')=>N+`ContextMeasure=${m}&GameID=${game}${x}&PlayerID=${J}&Season=${yr}&SeasonType=${S.pre?'Pre':'Regular'}%20Season&TeamID=1610612750&flag=${m[0]==='F'?3:1}&sct=plot&section=game`;
 const clip=p=>nba(p.k==='O'?'FGA':p.k==='D'?(p.d?'DEF_FGA':'BLK'):meas(p.k,0,p.ty),p.g.yr,p.g.id,p.s===undefined?`&StartPeriod=${p.q}&EndPeriod=${p.q}&Period=${p.q}`:`&RangeType=2&StartRange=${Math.round(p.s*10)-4}&EndRange=${Math.round(p.s*10)+4}`);
 // Neighbouring matches that NBA.com can play in one go: a stretch of one game, or whole games in a row
 let R=[];
 const mdy=d=>{const [y,m,n]=d.split('-');return `${m}/${n}/${y}`};
 function group(M){const made=M.length&&M.every(p=>p.made),hit=new Set(M),out=[];
- const all=plays.filter(p=>T[S.t][1](p)&&(!made||p.made)&&(S.t!=='R'||!S.ty||p.ty===S.ty)&&(!S.yr||p.g.yr===S.yr)).sort((a,b)=>a.g.d<b.g.d?-1:a.g.d>b.g.d?1:(a.s-b.s)||(a.e-b.e));
+ const all=plays.filter(p=>p.g.pre===!!S.pre&&T[S.t][1](p)&&(!made||p.made)&&(S.t!=='R'||!S.ty||p.ty===S.ty)&&(!S.yr||p.g.yr===S.yr)).sort((a,b)=>a.g.d<b.g.d?-1:a.g.d>b.g.d?1:(a.s-b.s)||(a.e-b.e));
  const by=[];for(const p of all){if(!by.length||by[by.length-1][0].g!==p.g)by.push([]);by[by.length-1].push(p)}
  let span=[];const flush=()=>{if(span.length)out.push(span);span=[]};
  for(const ps of by){if(span.length&&span[0].g.yr!==ps[0].g.yr)flush();
@@ -140,10 +144,10 @@ const fix=()=>{for(const a of document.querySelectorAll('#next[href],#list a,#pl
 function playAll(){const yr=S.yr||(S.game&&games[S.game].yr);let h='',keep=['yr','opp','game',...('DO'.includes(S.t)?['who']:[]),...(S.t==='R'?['ty']:[]),...(S.res==='made'?['res']:[])];
  if(yr&&L.length){const old=S,ex=Object.keys(blank).filter(k=>S[k]&&!keep.includes(k));S={...S};for(const k of ex)S[k]='';const n=plays.filter(p=>ok(p)).length;S=old;
   const m=meas(S.t,S.res==='made',S.ty),u=S.t==='O'&&S.who?nba('DEF_'+m,yr,S.game,'&OppPlayerID='+J).replace('&PlayerID='+J,'&PlayerID='+S.who).replace('&TeamID=1610612750',''):nba(m,yr,S.game,(S.t==='D'&&S.who?'&OppPlayerID='+S.who:'')+(S.opp?'&OpponentTeamID='+TM[S.opp]:''));
-  if(n===L.length)h=`<a href="${esc(u)}" target="_blank" rel="noopener">Play all ${n} back to back</a>`;
+  if(n===L.length)h=`<a href="${esc(u)}" target="_blank" rel="noopener">${n===1?'Play this clip':`Play all ${n} back to back`}</a>`;
   else{h=R.length<L.length?`NBA.com can’t play this exact mix in one go, so neighboring clips are grouped: ${L.length} clips in ${R.length} taps.`:'NBA.com can’t play this exact mix in one go. Use the button at the bottom to go clip by clip.';if(n<=Math.max(40,L.length*3))h+=`<a class="alt" style="margin-top:8px" href="${esc(u)}" target="_blank" rel="noopener">Or play the wider list of ${n} back to back</a>`}}
  else if(L.length)h='Pick one season to play clips back to back.';
- if(S.game)h+=`<a class="alt" href="https://www.nba.com/game/${games[S.game].slug}/box-score?type=matchups" target="_blank" rel="noopener">See who guarded Joan in this game</a>`;if(L.some(p=>p.g.yr==='2025-26'))h='<p style="margin:0 0 8px"><b>2025-26 video isn’t back yet.</b> NBA.com took clips down this fall and has only restored this season so far.</p>'+h;$('play').innerHTML=h;fix()}
+ if(S.game)h+=`<a class="alt" href="https://www.nba.com/game/${games[S.game].slug}/box-score?type=matchups" target="_blank" rel="noopener">See who guarded Joan in this game</a>`;if(S.pre&&L.length)$('sum').textContent+=' in preseason';if(L.some(p=>p.g.yr==='2025-26'))h='<p style="margin:0 0 8px"><b>2025-26 video isn’t back yet.</b> NBA.com took clips down this fall and has only restored this season so far.</p>'+h;$('play').innerHTML=h;fix()}
 function bar(){const p=L[S.i],a=$('next');$('prev').disabled=S.i<=0;const c=runAt(S.i);$('skip').disabled=!c||c.b>=L.length;
  if(!p){a.removeAttribute('href');a.textContent='No clips match';return}a.href=runUrl(c.ps);a.innerHTML=c.ps.length>1?`<span>Watch clips ${c.a+1} to ${c.b} of ${L.length}</span><small>${c.ps.length} in a row</small>`:`<span>Watch clip ${S.i+1} of ${L.length}</span><small>${esc(title(p))}</small>`;fix()}
 function list(){$('list').innerHTML=L.map((p,i)=>{const X='RSAT'.includes(p.k),r=X?[p.k==='A'&&p.z==='3'?'Three':'','stop']:p.b?['Blocked','stop']:p.made?['Made',p.k==='O'?'stop':'pts']:['Missed',p.k==='O'?'pts':'stop'];
@@ -152,7 +156,7 @@ function list(){$('list').innerHTML=L.map((p,i)=>{const X='RSAT'.includes(p.k),r
 function draw(){L=plays.filter(p=>ok(p));{const q=group(L);gm=q.made;L=q.rows.flat();let n=0;R=q.rows.map(x=>({a:n,b:n+=x.length}))}if(S.i>=L.length)S.i=0;
  $('tabs').innerHTML=Object.entries(T).map(([k,v])=>`<button data-t="${k}" aria-pressed="${S.t===k}">${v[0]}</button>`).join('');
  $('quick').innerHTML=QUICK[S.t].map((q,i)=>`<button data-q="${i}" aria-pressed="${Object.keys(blank).every(k=>k==='yr'||S[k]===(q[1][k]||''))}">${q[0]}</button>`).join('');
- let h=sel('yr','Season',ent('yr',p=>p.g.yr))+sel('opp','Opponent',ent('opp',p=>p.g.opp))+sel('game','Game',ent('game',p=>p.g.id,x=>nm(games[x]),(a,b)=>games[a[0]].d<games[b[0]].d?1:-1));
+ let h=`<label class="sw">Preseason only<input type="checkbox" role="switch" id="f-pre"${S.pre?' checked':''}></label>`+sel('yr','Season',ent('yr',p=>p.g.yr))+sel('opp','Opponent',ent('opp',p=>p.g.opp))+sel('game','Game',ent('game',p=>p.g.id,x=>nm(games[x]),(a,b)=>games[a[0]].d<games[b[0]].d?1:-1));
  if('DBO'.includes(S.t))h+=sel('who',S.t==='D'?'Player defended':S.t==='B'?'Player blocked':'Guarded by',ent('who',p=>p.who?.id,x=>PID[x].n))+sel('pos',S.t==='O'?'Defender position':'Position',ent('pos',p=>p.who?.p,x=>x+'s'));
  if(S.t==='S')h+=sel('who','Stolen from',ent('who',p=>p.who?.id,x=>PID[x].n))+sel('pos','Position',ent('pos',p=>p.who?.p,x=>x+'s'));
  if(S.t==='A')h+=sel('sc','Scorer',ent('sc',p=>p.sc));
@@ -164,7 +168,7 @@ function draw(){L=plays.filter(p=>ok(p));{const q=group(L);gm=q.made;L=q.rows.fl
 const setF=(o)=>{Object.assign(S,o,{i:0});draw()};
 $('tabs').onclick=e=>{const t=e.target.dataset.t;if(t)setF({...blank,yr:S.yr,t})};
 $('quick').onclick=e=>{const q=e.target.dataset.q;if(q)setF({...blank,yr:S.yr,...QUICK[S.t][q][1]})};
-$('filters').onchange=e=>{const k=e.target.dataset.k;if(k){setF({[k]:e.target.value});$('f-'+k)?.focus()}};
+$('filters').onchange=e=>{if(e.target.id==='f-pre'){setF({pre:e.target.checked,yr:'2026-27',opp:'',game:'',who:'',sc:''});$('f-pre').focus();return}const k=e.target.dataset.k;if(k){setF({[k]:e.target.value});$('f-'+k)?.focus()}};
 $('filters').onclick=e=>{if(e.target.id==='clear')setF(blank)};
 const zt=e=>{const z=e.target.closest('[data-z]')?.dataset.z;if(z)setF({z:S.z===z?'':z})};$('court').onclick=zt;$('court').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();zt(e)}};
 const go=i=>{S.i=Math.max(0,Math.min(L.length-1,i));bar();list();save()};
