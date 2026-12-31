@@ -62,13 +62,22 @@ svg .s{font:600 17px Barlow,sans-serif}
 #bar button{border:1px solid var(--line);background:none;border-radius:8px;font-size:22px}
 #bar a{background:var(--ball);color:#fff;border-radius:8px;min-height:52px;display:grid;place-content:center;text-align:center;text-decoration:none;font-weight:600;line-height:1.2;padding:4px 8px}
 #bar a small{font-weight:400;font-size:14px}
+#mu:not(:empty){border:1px solid var(--line);border-radius:10px;padding:14px;margin:0 0 14px}
+#mu h3{font:700 22px/1.1 "Barlow Condensed",Impact,sans-serif;margin:0}#mu p{margin:4px 0 0;font-size:14px;color:var(--dim)}
+#mu .big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 4px}
+#mu .big b{display:block;font:700 30px/1 "Barlow Condensed",Impact,sans-serif}#mu .big span{font-size:14px;color:var(--dim)}
+#mu table{width:100%;border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}
+#mu th{font-weight:600;font-size:14px;color:var(--dim);text-align:right;padding:6px 0 6px 8px}#mu td{text-align:right;padding:8px 0 8px 8px;border-top:1px solid var(--line)}
+#mu tr>:first-child{text-align:left;padding-left:0}#mu details{margin:0}#mu summary{line-height:1.3;display:list-item;padding:4px 0}
+#mu td button{background:none;border:0;padding:0;text-align:left;text-decoration:underline;text-underline-offset:3px}
 details{margin:22px 0;color:var(--dim)}summary{min-height:44px;cursor:pointer;color:var(--ink);font-weight:600}
 details p{max-width:68ch;margin:0 0 10px}
 </style>
-<section id="out"><h2 id="sum" aria-live="polite"></h2><div id="play"></div><div class="f" style="grid-template-columns:1fr;margin-bottom:14px"><label hidden>Open clips in<select id="how"><option value="tab">New tab (works in the Claude app)</option><option value="same">This tab, swipe back to return</option><option value="chrome">Chrome app link</option><option value="safari">Safari app link</option></select></label><button id="copy">Copy link to this clip</button></div><ol id="list"></ol>
+<section id="out"><h2 id="sum" aria-live="polite"></h2><div id="play"></div><div id="mu"></div><div class="f" style="grid-template-columns:1fr;margin-bottom:14px"><label hidden>Open clips in<select id="how"><option value="tab">New tab (works in the Claude app)</option><option value="same">This tab, swipe back to return</option><option value="chrome">Chrome app link</option><option value="safari">Safari app link</option></select></label><button id="copy">Copy link to this clip</button></div><ol id="list"></ol>
 <details><summary>How this works</summary>
 <p>Clips open on NBA.com, which asks for a free NBA ID sign-in to play video. This app holds the play list, not the footage.</p>
 <p>"Joan's man" means NBA tracking listed Joan as the matchup defender on the shot. It covers possessions where that player shot. Turnovers and passes out aren't included.</p>
+<p>Matchup numbers are NBA tracking totals for the whole 2026-27 regular season, whatever game, zone or result you filter. Possessions are the NBA’s estimate of time spent on a player, so a switch counts as part of one. "Usual" applies the player’s season rate per possession. Expected shooting for a group weights each player’s season percentage by the shots he took on Joan. A gap from the season average isn’t proof Joan caused it, since help and shot choice matter too.</p>
 <p>"Guarded by" is the defender NBA tracking listed on Joan's shot. On tips and putbacks it may just be the nearest assignment, not someone contesting. Two shots have no defender listed.</p>
 <p>NBA.com doesn't offer clip lists for fouls or free throws, so those aren't here.</p>
 <p>A stop is a miss where the opponent didn't score again before Minnesota got the ball or the period ended.</p>
@@ -139,6 +148,29 @@ function court(){const n=tally('z',p=>p.z),c=z=>n.get(z)||0,on=z=>!S.z||S.z===z;
  const G=(z,shape,fill,x,y,ink)=>`<g data-z="${z}" role="button" tabindex="0" aria-pressed="${S.z===z}" aria-label="${ZN[z]}, ${c(z)} plays"><${shape} class="z" fill="${fill}" stroke="#fff" stroke-width="4"/><g opacity="${on(z)?1:.55}"><text x="${x}" y="${y}" fill="${ink}">${c(z)}</text><text class="s" x="${x}" y="${y+20}" fill="${ink}">${ZN[z]}</text></g></g>`;
  const col=(z,a,b)=>S.z===z?'#d8481c':on(z)?a:b,ik=(z,a)=>S.z===z?'#fff':a;
  $('court').innerHTML=G('3','rect x="2" y="2" width="496" height="366"',col('3','#e6b678','#d9c3a4'),250,325,ik('3','#2b1a08'))+G('m','path d="M30 2V142A237.5 237.5 0 0 0 470 142V2Z"',col('m','#d69c57','#cdb394'),100,130,ik('m','#2b1a08'))+G('p','rect x="170" y="2" width="160" height="190"',col('p','#0f5c7a','#5d8796'),250,140,'#fff')+G('r','circle cx="250" cy="52" r="46"',col('r','#0a3f55','#4c6f7c'),250,50,'#fff')+'<path d="M220 7H280" stroke="#fff" stroke-width="5"/><path d="M190 192A60 60 0 0 0 310 192" fill="none" stroke="#fff" stroke-width="4" pointer-events="none"/>'}
+const MK=['gp','ps','m','a','m3','a3','fm','fa','pt','to','as','bl','sf'],OK=['gp','ps','m','a','fm','fa','pt','to'];
+const avg=v=>{if(!v)return null;const [fg,e,pt,to,a]=v.split(',').map(Number);return{fg:fg/10,e:e/10,pt,to,a}};
+function matchups(base,extra,K){const M={};const add=t=>{const [v,s]=t.split('|'),[id,...x]=v.split(','),o=M[id]=M[id]||Object.fromEntries(K.map(k=>[k,0]));K.forEach((k,i)=>o[k]+=+x[i]||0);if(s)o.av=avg(s)};
+ base.split(' ').filter(Boolean).forEach(add);for(const l of extra.split('\n'))l.trim().split(' ').slice(1).filter(Boolean).forEach(add);return M}
+const MD=matchups(MATCH,MATCHNEW,MK),MO=matchups(MATCHO,MATCHONEW,OK),JA=avg(JOAN);
+for(const t of AVGNEW.split(/\s+/).filter(Boolean)){const [id,v]=t.split('|');if(MD[id])MD[id].av=avg(v)}
+const f1=x=>x.toFixed(1),pc=(m,a)=>Math.round(1000*m/a)/10,gap=x=>(x>0?'+':x<0?'−':'')+f1(Math.abs(x)),pl=(n,w)=>n+' '+w+(n===1?'':'s');
+const big=(a,b,c,la,lb,good)=>`<div class="big"><div><b>${a}</b><span>${la}</span></div><div><b>${b}</b><span>${lb}</span></div><div><b class="${good===null?'':good?'stop':'pts'}">${c}</b><span>difference, in points</span></div></div>`;
+const small=n=>n<20?`Small sample: with ${pl(n,'shot')}, one make or miss moves the percentage ${Math.round(100/n)} points.`:'';
+function matchup(){const box=$('mu');box.innerHTML='';if(S.pre||!'DO'.includes(S.t)||S.yr==='2025-26'||!L.length&&!S.who)return;
+ const D=S.t==='D',n=S.who&&PID[S.who].n;
+ if(n){const o=(D?MD:MO)[S.who],av=D?o?.av:JA;if(!o||!o.a||!av)return;
+  const fg=pc(o.m,o.a),df=fg-av.fg,us=o.ps>=5,row=(l,v,u)=>`<tr><td>${l}</td><td>${v}</td><td>${u}</td></tr>`;
+  let h=`<h3>${D?esc(n)+' against Joan':'Joan against '+esc(n)}</h3><p>2026-27 season, ${pl(o.gp,'game')}, about ${pl(+f1(o.ps),'possession')}</p>`+big(f1(fg)+'%',f1(av.fg)+'%',gap(df),`shooting, ${o.m} for ${o.a}`,D?'his season average':'Joan’s season average',Math.abs(df)<.05?null:D?df<0:df>0);
+  h+=`<table><tr><th></th><th>Actual</th><th>Usual</th></tr>`+row('Points',o.pt,us?f1(o.ps*av.pt/100):'–')+row('Turnovers',o.to,us?f1(o.ps*av.to/100):'–')+row('Shots taken',o.a,us?f1(o.ps*av.a/100):'–');
+  if(D)h+=row('Effective shooting',f1(pc(o.m+.5*o.m3,o.a))+'%',f1(av.e)+'%');h+='</table><p>'+[D&&o.a3?`${o.m3} for ${o.a3} on threes`:'',o.fa?`${o.fm} for ${o.fa} at the line`:'',D&&o.as?pl(o.as,'assist'):'',D&&o.bl?`Joan blocked ${o.bl}`:'',D&&o.sf?pl(o.sf,'shooting foul')+' on Joan':''].filter(Boolean).join(' · ')+'</p>';
+  h+=`<p>${us?'“Usual” is the season rate over the same number of possessions. '+(D?'Effective shooting counts threes extra. ':'')+':'Too little time together to compare points or turnovers. '}${small(o.a)}</p>`;box.innerHTML=h;return}
+ if(!D)return;
+ const G=[['Everyone',()=>1],['Guards',p=>p==='Guard'],['Forwards',p=>p==='Forward'],['Centers',p=>p==='Center']].map(([l,f])=>{let m=0,a=0,x=0;for(const [id,o] of Object.entries(MD))if(o.a&&o.av&&f(PID[id].p)){m+=o.m;a+=o.a;x+=o.a*o.av.fg}return{l,m,a,fg:pc(m,a),x:Math.round(10*x/a)/10}});
+ const i=Math.max(0,['','Guard','Forward','Center'].indexOf(S.pos)),g=G[i],c=x=>x<0?'stop':'pts',[rm,ra,rn]=RIM.split(',').map(Number);
+ const top=Object.entries(MD).filter(([id,o])=>o.a&&o.av&&(!S.pos||PID[id].p===S.pos)).sort((a,b)=>b[1].a-a[1].a||b[1].ps-a[1].ps).slice(0,10);
+ box.innerHTML=`<details${muOpen?' open':''}><summary>Joan’s impact on ${g.l.toLowerCase()}: ${f1(g.fg)}% shooting, ${f1(g.x)}% expected</summary><p>2026-27 season. Expected is what the same players shoot on the season.</p><table><tr><th></th><th>On Joan</th><th>Expected</th><th>Diff.</th></tr>${G.map(g=>`<tr><td>${g.l}</td><td>${f1(g.fg)}%</td><td>${f1(g.x)}%</td><td class="${c(g.fg-g.x)}">${gap(g.fg-g.x)}</td></tr>`).join('')}<tr><td>Within 6 ft</td><td>${f1(pc(rm,ra))}%</td><td>${f1(rn/10)}%</td><td class="${c(pc(rm,ra)-rn/10)}">${gap(pc(rm,ra)-rn/10)}</td></tr></table><p>Within 6 ft counts every shot where Joan was the closest defender (${rm} for ${ra}), including help.</p><h3 style="margin-top:16px">Most shots on Joan</h3><table><tr><th></th><th>On Joan</th><th>Season</th></tr>${top.map(([id,o])=>`<tr><td><button data-w="${id}">${esc(PID[id].n)}</button></td><td>${o.m} for ${o.a}</td><td>${f1(o.av.fg)}%</td></tr>`).join('')}</table></details>`}
+let muOpen=false;
 let L=[],how='tab';
 const fix=()=>{for(const a of document.querySelectorAll('#next[href],#list a,#play a')){let u=a.dataset.u;const h=a.getAttribute('href');if(!u||/^https/.test(h))u=a.dataset.u=h;a.target=how==='same'?'_top':how==='tab'?'_blank':'_self';a.href=how==='chrome'?u.replace('https://','googlechromes://'):how==='safari'?u.replace('https://','x-safari-https://'):u}};
 function playAll(){const yr=S.yr||(S.game&&games[S.game].yr);let h='',keep=['yr','opp','game',...('DO'.includes(S.t)?['who']:[]),...(S.t==='R'?['ty']:[]),...(S.res==='made'?['res']:[])];
@@ -164,11 +196,13 @@ function draw(){L=plays.filter(p=>ok(p));{const q=group(L);gm=q.made;L=q.rows.fl
  if('DBO'.includes(S.t))h+=S.t==='D'?sel('res','Result',[['stop','No points scored'],['miss','Missed'],['made','Made']]):S.t==='B'?sel('cov','Coverage',[['man','Joan’s man'],['help','Help block']])+sel('res','Result',[['stop','No points scored']]):sel('res','Result',[['made','Made'],['miss','Missed']]);
  $('filters').innerHTML=h+'<button id="clear">Clear filters</button>';
  const made=L.filter(p=>p.made).length;$('sum').textContent=!L.length?'No clips match these filters':S.t==='D'?`${L.length} shots defended, ${L.filter(p=>p.stop).length} stops`:S.t==='B'?`${L.length} block${L.length===1?'':'s'}`:S.t==='O'?`${L.length} shots, ${made} made`:S.t==='R'&&!S.ty?`${L.length} rebounds, ${L.filter(p=>p.ty==='O').length} offensive`:`${L.length} ${T[S.t][0].toLowerCase().slice(0,L.length===1?-1:undefined)}`;
- $('court').parentElement.hidden=!'DBO'.includes(S.t);court();playAll();bar();list();save()}
+ $('court').parentElement.hidden=!'DBO'.includes(S.t);court();playAll();matchup();bar();list();save()}
 const setF=(o)=>{Object.assign(S,o,{i:0});draw()};
 $('tabs').onclick=e=>{const t=e.target.dataset.t;if(t)setF({...blank,yr:S.yr,t})};
 $('quick').onclick=e=>{const q=e.target.dataset.q;if(q)setF({...blank,yr:S.yr,...QUICK[S.t][q][1]})};
 $('filters').onchange=e=>{if(e.target.id==='f-pre'){setF({pre:e.target.checked,yr:'2026-27',opp:'',game:'',who:'',sc:''});$('f-pre').focus();return}const k=e.target.dataset.k;if(k){setF({[k]:e.target.value});$('f-'+k)?.focus()}};
+$('mu').addEventListener('toggle',e=>{if(e.target.tagName==='DETAILS'&&e.target.isConnected)muOpen=e.target.open},true);
+$('mu').onclick=e=>{const w=e.target.dataset.w;if(w){setF({...blank,yr:'2026-27',who:w});$('sum').scrollIntoView({block:'start'})}};
 $('filters').onclick=e=>{if(e.target.id==='clear')setF(blank)};
 const zt=e=>{const z=e.target.closest('[data-z]')?.dataset.z;if(z)setF({z:S.z===z?'':z})};$('court').onclick=zt;$('court').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();zt(e)}};
 const go=i=>{S.i=Math.max(0,Math.min(L.length-1,i));bar();list();save()};
