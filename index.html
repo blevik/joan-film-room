@@ -64,6 +64,7 @@ details p{max-width:68ch;margin:0 0 10px}
 <details><summary>How this works</summary>
 <p>Clips open on NBA.com, which asks for a free NBA ID sign-in to play video. This app holds the play list, not the footage.</p>
 <p>"Joan's man" means NBA tracking listed Joan as the matchup defender on the shot. It covers possessions where that player shot. Turnovers and passes out aren't included.</p>
+<p>"Guarded by" is the defender NBA tracking listed on Joan's shot. On tips and putbacks it may just be the nearest assignment, not someone contesting. Two shots have no defender listed.</p>
 <p>A stop is a miss where the opponent didn't score again before Minnesota got the ball or the period ended.</p>
 <p>The NBA lists guards, forwards and centers, not point guards. Positions are each player's current listing. At the rim means within about 4 feet.</p>
 <p>Regular season only, 2025-26 and 2026-27, read from NBA.com on December 31, 2026. The latest game with a play is December 14.</p></details></section>
@@ -82,6 +83,7 @@ for(const l of GAMES.split('\n')){if(l.trim().length<2)continue;const k=l[0]+l[1
  for(const t of l.slice(2).split(' ').filter(Boolean)){const c=t.split(','),D=k==='D ',m=c[D?3:2].match(/^(\w)([+-])([rpm3])(\d+)(b?)(d?)$/);
   plays.push({g,e:c[0],q:c[1],k:D?'D':'O',who:D?(c[2]>1000?PID[c[2]]:PI[c[2]]):null,ty:m[1],made:m[2]==='+',z:m[3],ft:m[4],b:!!m[5],d:!!m[6],as:D?'':c[3].replace(/_/g,' '),key:g.id+'-'+c[0]})}}
 for(const t of TIMES.split(' ')){const [id,v]=t.split(':');v.split('/').forEach((x,i)=>{const T=x?x.split(','):[],P=plays.filter(p=>p.g.id===id&&p.k==='DO'[i]).sort((a,b)=>a.e-b.e);if(T.length===P.length)P.forEach((p,j)=>p.s=+T[j])})}
+{const W={};for(const t of GUARDED.split(' ')){const [id,v]=t.split(':');for(const x of v.split(',')){const [e,w]=x.split('.');W[id+'-'+e]=PID[w]}}for(const p of plays)if(p.k==='O')p.who=W[p.key]||null}
 for(const p of plays)p.stop=!p.made&&!SC.has(p.g.id+p.e);
 plays.sort((a,b)=>a.g.d<b.g.d?1:a.g.d>b.g.d?-1:a.e-b.e);
 window.PLAYS=plays;
@@ -115,8 +117,8 @@ let gm=false;
 const runAt=i=>{const r=R.find(r=>i>=r.a&&i<r.b);if(!r)return null;let ps=L.slice(r.a,r.b);if(i>r.a){ps=[];for(let j=i;j<r.b&&L[j].g===L[i].g;j++)ps.push(L[j])}return{a:i,b:i+ps.length,ps}};
 const runUrl=ps=>{if(ps.length===1)return clip(ps[0]);const f=ps[0],l=ps[ps.length-1],m=S.t==='B'?'BLK':(S.t==='D'?'DEF_':'')+(gm?'FGM':'FGA');
  return f.g===l.g?nba(m,f.g.yr,f.g.id,`&RangeType=2&StartRange=${Math.round(f.s*10)-4}&EndRange=${Math.round(l.s*10)+4}`):nba(m,f.g.yr,'',`&DateFrom=${mdy(f.g.d)}&DateTo=${mdy(l.g.d)}`)};
-const title=p=>p.k==='O'?TY[p.ty]:p.who.n+', '+TY[p.ty].toLowerCase();
-const QUICK={D:[['Stops vs guards',{pos:'Guard',res:'stop'}],['Threes vs guards',{pos:'Guard',z:'3'}],['Stops vs centers',{pos:'Center',res:'stop'}],['Rim protection',{z:'r',res:'stop'}],['Everything',{}]],B:[['All blocks',{}],['Guards at the rim',{pos:'Guard',z:'r'}],['Blocked threes',{z:'3'}],['Help blocks',{cov:'help'}]],O:[['All dunks',{ty:'dunk'}],['Alley-oop dunks',{ty:'A'}],['Tips and putbacks',{ty:'T',res:'made'}],['All makes',{res:'made'}],['Misses',{res:'miss'}]]};
+const title=p=>p.k==='O'?TY[p.ty]+(p.who?' vs. '+p.who.n:''):p.who.n+', '+TY[p.ty].toLowerCase();
+const QUICK={D:[['Stops vs guards',{pos:'Guard',res:'stop'}],['Threes vs guards',{pos:'Guard',z:'3'}],['Stops vs centers',{pos:'Center',res:'stop'}],['Rim protection',{z:'r',res:'stop'}],['Everything',{}]],B:[['All blocks',{}],['Guards at the rim',{pos:'Guard',z:'r'}],['Blocked threes',{z:'3'}],['Help blocks',{cov:'help'}]],O:[['All dunks',{ty:'dunk'}],['Alley-oop dunks',{ty:'A'}],['Tips and putbacks',{ty:'T',res:'made'}],['All makes',{res:'made'}],['Scored on centers',{pos:'Center',res:'made'}],['Scored on forwards',{pos:'Forward',res:'made'}],['Misses',{res:'miss'}]]};
 function sel(k,label,opts){const have=opts.some(o=>o[0]===S[k]);if(S[k]&&!have)opts.push([S[k],k==='who'?PID[S[k]].n+' (0)':k==='game'?nm(games[S[k]])+' (0)':S[k]+' (0)']);return`<label>${label}<select id="f-${k}" data-k="${k}"><option value="">All</option>${opts.map(o=>`<option value="${esc(o[0])}"${S[k]===o[0]?' selected':''}>${esc(o[1])}</option>`).join('')}</select></label>`}
 const tally=(k,get)=>{const m=new Map();for(const p of plays)if(ok(p,k)){const v=get(p);if(v)m.set(v,(m.get(v)||0)+1)}return m};
 const ent=(k,get,name=x=>x,by)=>[...tally(k,get)].sort(by||((a,b)=>name(a[0])<name(b[0])?-1:1)).map(([v,n])=>[v,`${name(v)} (${n})`]);
@@ -126,9 +128,9 @@ function court(){const n=tally('z',p=>p.z),c=z=>n.get(z)||0,on=z=>!S.z||S.z===z;
  $('court').innerHTML=G('3','rect x="2" y="2" width="496" height="366"',col('3','#e6b678','#d9c3a4'),250,325,ik('3','#2b1a08'))+G('m','path d="M30 2V142A237.5 237.5 0 0 0 470 142V2Z"',col('m','#d69c57','#cdb394'),100,130,ik('m','#2b1a08'))+G('p','rect x="170" y="2" width="160" height="190"',col('p','#0f5c7a','#5d8796'),250,140,'#fff')+G('r','circle cx="250" cy="52" r="46"',col('r','#0a3f55','#4c6f7c'),250,50,'#fff')+'<path d="M220 7H280" stroke="#fff" stroke-width="5"/><path d="M190 192A60 60 0 0 0 310 192" fill="none" stroke="#fff" stroke-width="4" pointer-events="none"/>'}
 let L=[],how='tab';
 const fix=()=>{for(const a of document.querySelectorAll('#next[href],#list a,#play a')){let u=a.dataset.u;const h=a.getAttribute('href');if(!u||/^https/.test(h))u=a.dataset.u=h;a.target=how==='same'?'_top':how==='tab'?'_blank':'_self';a.href=how==='chrome'?u.replace('https://','googlechromes://'):how==='safari'?u.replace('https://','x-safari-https://'):u}};
-function playAll(){const yr=S.yr||(S.game&&games[S.game].yr);let h='',keep=['yr','opp','game',...(S.t==='D'?['who']:[]),...(S.res==='made'?['res']:[])];
+function playAll(){const yr=S.yr||(S.game&&games[S.game].yr);let h='',keep=['yr','opp','game',...(S.t!=='B'?['who']:[]),...(S.res==='made'?['res']:[])];
  if(yr&&L.length){const old=S,ex=Object.keys(blank).filter(k=>S[k]&&!keep.includes(k));S={...S};for(const k of ex)S[k]='';const n=plays.filter(p=>ok(p)).length;S=old;
-  const m=S.t==='B'?'BLK':(S.t==='D'?'DEF_':'')+(S.res==='made'?'FGM':'FGA'),u=nba(m,yr,S.game,(S.t==='D'&&S.who?'&OppPlayerID='+S.who:'')+(S.opp?'&OpponentTeamID='+TM[S.opp]:''));
+  const m=S.t==='B'?'BLK':(S.t==='D'?'DEF_':'')+(S.res==='made'?'FGM':'FGA'),u=S.t==='O'&&S.who?nba('DEF_'+m,yr,S.game,'&OppPlayerID='+J).replace('&PlayerID='+J,'&PlayerID='+S.who).replace('&TeamID=1610612750',''):nba(m,yr,S.game,(S.t==='D'&&S.who?'&OppPlayerID='+S.who:'')+(S.opp?'&OpponentTeamID='+TM[S.opp]:''));
   if(n===L.length)h=`<a href="${esc(u)}" target="_blank" rel="noopener">Play all ${n} back to back</a>`;
   else{h=R.length<L.length?`NBA.com can’t play this exact mix in one go, so neighboring clips are grouped: ${L.length} clips in ${R.length} taps.`:'NBA.com can’t play this exact mix in one go. Use the button at the bottom to go clip by clip.';if(n<=Math.max(40,L.length*3))h+=`<a class="alt" style="margin-top:8px" href="${esc(u)}" target="_blank" rel="noopener">Or play the wider list of ${n} back to back</a>`}}
  else if(L.length)h='Pick one season to play clips back to back.';
@@ -142,7 +144,7 @@ function draw(){L=plays.filter(p=>ok(p));{const q=group(L);gm=q.made;L=q.rows.fl
  $('tabs').innerHTML=Object.entries(T).map(([k,v])=>`<button data-t="${k}" aria-pressed="${S.t===k}">${v[0]}</button>`).join('');
  $('quick').innerHTML=QUICK[S.t].map((q,i)=>`<button data-q="${i}" aria-pressed="${Object.keys(blank).every(k=>k==='yr'||S[k]===(q[1][k]||''))}">${q[0]}</button>`).join('');
  let h=sel('yr','Season',ent('yr',p=>p.g.yr))+sel('opp','Opponent',ent('opp',p=>p.g.opp))+sel('game','Game',ent('game',p=>p.g.id,x=>nm(games[x]),(a,b)=>games[a[0]].d<games[b[0]].d?1:-1));
- if(S.t!=='O')h+=sel('who',S.t==='D'?'Player defended':'Player blocked',ent('who',p=>p.who.id,x=>PID[x].n))+sel('pos','Position',ent('pos',p=>p.who.p,x=>x+'s'));
+ h+=sel('who',S.t==='D'?'Player defended':S.t==='B'?'Player blocked':'Guarded by',ent('who',p=>p.who?.id,x=>PID[x].n))+sel('pos',S.t==='O'?'Defender position':'Position',ent('pos',p=>p.who?.p,x=>x+'s'));
  h+=sel('ty','Shot type',(S.t==='O'?[['dunk','All dunks']]:[]).concat(ent('ty',p=>p.ty,x=>TY[x])));
  h+=S.t==='D'?sel('res','Result',[['stop','No points scored'],['miss','Missed'],['made','Made']]):S.t==='B'?sel('cov','Coverage',[['man','Joan’s man'],['help','Help block']])+sel('res','Result',[['stop','No points scored']]):sel('res','Result',[['made','Made'],['miss','Missed']]);
  $('filters').innerHTML=h+'<button id="clear">Clear filters</button>';
